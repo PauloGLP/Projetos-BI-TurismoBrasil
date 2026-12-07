@@ -1,134 +1,138 @@
 # Auditoria técnica — Turismo Internacional no Brasil
 
-**Data da auditoria:** 06/12/2026  
-**Status:** auditoria parcial; o relatório foi inspecionado estruturalmente, mas o modelo tabular e a base-fonte ainda não puderam ser validados integralmente.
+**Auditoria realizada em 06/12/2026.** Escopo: dois arquivos PBIX, INFO.docx, planilha auxiliar de países/UFs, script Python ISO e referência de ícones.
 
-## 1. Arquivos efetivamente inspecionados
+> **Limitação:** foi possível inspecionar a estrutura ZIP do PBIX, Layout, consultas semânticas dos visuais e diagrama de tabelas. Não foi possível extrair com segurança o modelo tabular binário, linhas do modelo, expressões M completas, relacionamentos físicos ou fórmulas DAX. Esses itens não são considerados validados.
 
-| Arquivo | Inspeção realizada | Resultado |
+## 1. Arquivos e versões
+
+Foram inspecionados:
+- `Projeto-tursm.pbix` — metadado de criação a partir da release 2025.06.
+- `Projeto-tursm (2).pbix` — metadado de criação a partir da release 2026.03.
+- `INFO.docx` — descrição do conjunto e regras de padronização.
+- `todos_paises_codigo_iso.xlsx` — abas `Paises` e `EstadosBrasileiros`.
+- `anexo1_Paises e CódigosPython.txt` — script com códigos ISO.
+- `Figuras.txt` — contém apenas uma URL de busca no Flaticon.
+
+Os dois PBIX apresentam consultas semânticas principais equivalentes e os mesmos visuais centrais. O arquivo com sufixo `(2)` parece ser a versão mais recente pelo metadado, mas isso não comprova atualização dos dados nem funcionamento. Recomenda-se usá-lo como candidato principal até abrir e atualizar no Power BI Desktop.
+
+## 2. Fonte e semântica
+
+A documentação identifica o conjunto do Ministério do Turismo “Estimativas de chegadas de turistas internacionais ao Brasil”, baseado em registros administrativos de migração cedidos pela Polícia Federal e tratados conforme as Recomendações Internacionais de Estatísticas de Turismo (2008).
+
+A base inclui turistas estrangeiros e brasileiros residentes no exterior, por país de residência permanente, mês e via de acesso. Portanto:
+- **País de residência permanente não é nacionalidade.**
+- A métrica é **chegadas estimadas**, não necessariamente pessoas únicas.
+- Não se deve inferir gastos, permanência, motivo da viagem ou perfil demográfico sem variáveis adicionais.
+- O INFO informa licença ODbL e atualização anual.
+- O INFO registra padronização de “Aérea” para “Aéreo” e “Marítima” para “Marítimo”. Essas regras devem existir como etapas rastreáveis no Power Query ou tabela de mapeamento.
+
+Fonte indicada: https://dados.gov.br/dados/conjuntos-dados/estimativas-de-chegadas-de-turistas-internacionais-ao-brasil
+
+## 3. Auditoria da planilha de países
+
+Resultado da planilha original:
+- 237 registros e 237 nomes distintos;
+- 204 códigos ISO Alpha-2 distintos;
+- 1 código ausente: Namíbia;
+- 32 grupos de códigos repetidos por nomes em idiomas/variantes diferentes;
+- nenhum código preenchido inválido na comparação com o catálogo ISO disponível via `pycountry`.
+
+O script Python fornecido contém 193 códigos distintos e inclui Namíbia = `NA`. A planilha, portanto, não é equivalente ao script: contém 12 códigos que não aparecem no script e estava sem o código da Namíbia.
+
+### Correção em arquivo derivado
+Foi criado um arquivo revisado, preservando as abas originais e adicionando:
+- `Paises_Canonicos`: uma linha por código, 205 códigos únicos;
+- `Aliases_Paises`: nomes alternativos associados ao código e ao nome canônico;
+- `Auditoria`: contagens e verificações;
+- código `NA` preenchido para Namíbia.
+
+**Regra de modelagem:** não usar a aba original `Paises` como dimensão do lado “um” de relacionamento por código ISO, pois há códigos repetidos. Usar `Paises_Canonicos` como dimensão única e aliases para normalização.
+
+[Arquivo revisado de países e códigos ISO](sandbox:/mnt/data/todos_paises_codigo_iso_revisado.xlsx)
+
+## 4. Estados brasileiros
+
+A aba `EstadosBrasileiros` contém 27 UFs distintas, correspondentes às 27 unidades federativas, sem duplicidades ou ausências. A coluna Região está preenchida. A estrutura passou na verificação de completude.
+
+Isso não comprova que a atribuição estadual na tabela principal esteja correta. A origem e a regra de atribuição de UF precisam ser verificadas na base principal.
+
+## 5. Estrutura do PBIX e visuais
+
+O diagrama de modelo mostra cinco tabelas: `Projeto - Turismo`, `Medidas`, `EstadosBR`, `Paises` e `BandeirasEstados`.
+
+Os visuais consultam campos como `Mês`, `cod mes`, `ano`, `País`, `Continente`, `Via`, `UF`, `BandeiraURL`, `URL_Bandeira` e as medidas `ChegadasTuristas` e `Média Geral por Ano`.
+
+### Visuais observados na versão mais recente candidata
+**Página Painel:** colunas por mês, linha histórica por ano, KPI de média anual, mapa e tabela por UF, rosca por continente, tabela por país, funil por via, cartão de total e segmentador de ano.
+
+**Página Via de Chegada:** segmentador por via, árvore de decomposição por país/UF, mapa por continente/país e treemap por continente.
+
+### Correções editoriais e analíticas recomendadas
+| Atual | Problema | Recomendação |
 |---|---|---|
-| `Projeto-tursm.pbix` | Estrutura interna do pacote PBIX e `Report/Layout` | 2 páginas; 16 visuais na primeira e 4 na segunda |
-| `Projeto-tursm (2).pbix` | Estrutura interna do pacote PBIX e `Report/Layout` | 2 páginas; 16 visuais na primeira e 10 na segunda |
-| `INFO.docx` | Texto e documentação da fonte | Confirma a descrição oficial do conjunto e duas padronizações documentadas |
-| `anexo1_Paises e CódigosPython.txt` | Código Python | Lista de 193 pares país/código, sem duplicidades no código fornecido |
-| `todos_paises_codigo_iso.xlsx` | Planilhas `Paises` e `EstadosBrasileiros` | 237 linhas de países e 27 UFs |
-| `Figuras.txt` | Conteúdo textual | Contém somente uma URL de busca do Flaticon, não os arquivos de imagem |
+| “Estamos Brasileiros que mais recebem turistas” | Erro de redação e conceito pouco claro | “Estados brasileiros com mais chegadas registradas” |
+| Mapa e tabela estadual com mesmo título | Redundância | Diferenciar “Distribuição por UF” e “Ranking por UF” |
+| Rosca intitulada “Histórico ... por ano” | Consulta usa Continente | “Participação das chegadas por continente” |
+| “Total Turistas no Périodo” | Erro ortográfico e conceito impreciso | “Total de chegadas no período selecionado” |
+| “Média Geral por Ano” | Definição da média pouco explícita | “Média anual de chegadas”, com tooltip metodológico |
+| Funil por tipo de via | Via é categoria nominal, não etapa sequencial | Preferir barras horizontais ordenadas |
 
-Os dois PBIX são arquivos estruturados válidos. O arquivo com sufixo `(2)` possui uma segunda página mais desenvolvida (10 visuais, contra 4 na outra cópia). Isso não comprova, por si só, qual é a versão mais recente ou qual deve ser publicada como definitiva.
+Os títulos são propostas editoriais; validar a semântica da medida e dos campos antes de aplicá-los.
 
-## 2. O que o relatório Power BI permite confirmar
+## 6. Verificações ainda necessárias no Power BI Desktop
 
-Os arquivos de layout mostram duas páginas:
+As consultas visíveis referenciam `ChegadasTuristas` e `Média Geral por Ano`, mas as fórmulas DAX não foram extraídas. É necessário conferir:
+1. fórmula e contexto de filtro de `ChegadasTuristas`;
+2. definição do denominador da média anual;
+3. resposta do cartão ao filtro de ano;
+4. ordenação de mês por `cod mes`;
+5. tratamento de anos incompletos e comparação temporal;
+6. propagação de filtro por via;
+7. cardinalidade e direção dos relacionamentos;
+8. risco de multiplicação de linhas em país, UF e bandeiras;
+9. validade e licença das URLs de bandeiras;
+10. reconciliação dos totais com a fonte oficial em recortes independentes.
 
-- `Painel`;
-- `Via de Chegada`.
+O arquivo `Figuras.txt` não contém ícones, apenas uma busca no Flaticon. Não há evidência de licença ou atribuição dos ativos.
 
-Os visuais consultam campos de três entidades identificáveis no relatório:
+## 7. Plano priorizado
 
-- `Projeto - Turismo`;
-- `Medidas`;
-- `BandeirasEstados`.
+### Dados
+- [x] Corrigir código ausente da Namíbia em arquivo derivado.
+- [x] Criar dimensão canônica e tabela de aliases.
+- [x] Validar as 27 UFs.
+- [ ] Inspecionar e perfilar a base principal do ZIP.
+- [ ] Verificar países sem correspondência e granularidade real.
+- [ ] Confirmar período, nulos, duplicidades e regras de agregação.
 
-Entre os campos e medidas referenciados estão `ano`, `Mês`, `cod mes`, `País`, `Continente`, `Via`, `UF`, `BandeiraURL`, `URL_Bandeira`, `ChegadasTuristas` e `Média por Ano`.
+### Modelo e medidas
+- [ ] Exportar relações e cardinalidades.
+- [ ] Extrair medidas DAX completas.
+- [ ] Inspecionar etapas M do Power Query.
+- [ ] Testar filtros e interações.
+- [ ] Reconciliar totais com a fonte.
 
-Isso confirma a estrutura de campos usada pelos visuais, mas não comprova as fórmulas DAX, as relações, as cardinalidades, as etapas do Power Query ou a correção dos valores carregados.
+### Relatório
+- [ ] Aplicar correções editoriais no Power BI.
+- [ ] Substituir funil por barras para comparar vias.
+- [ ] Documentar média anual e tooltips.
+- [ ] Adicionar capturas reais após validação.
 
-## 3. Problemas encontrados no desenho do relatório
+### Reprodutibilidade
+- [ ] Abrir e atualizar a versão mais recente candidata no Power BI Desktop.
+- [ ] Confirmar caminhos das fontes.
+- [ ] Registrar versão e instruções de atualização.
+- [ ] Testar em ambiente independente.
 
-### Página Painel
+## 8. Conclusão
 
-1. **Título do gráfico de rosca:** o visual usa `Continente` e `ChegadasTuristas`, mas seu título é “Histórico Chegadas Turistas por ano”. O título não descreve o conteúdo. Sugestão: “Distribuição das chegadas por continente”.
-2. **Gráfico de funil por via:** `Via` representa categorias de acesso (aérea, terrestre, marítima e fluvial), não etapas sequenciais de um processo. O funil sugere uma sequência que não existe. Recomenda-se gráfico de barras ou colunas.
-3. **Mapa por UF:** o mapa usa somente `UF` como categoria, sem medida de chegadas no campo de valor. Assim, o visual não demonstra intensidade ou volume por estado.
-4. **Título do mapa:** aparece como “Estamos Brasileiros que mais recebem turistas”. Há erro textual (“Estamos”); além disso, a interpretação de recebimento por UF precisa ser confirmada na fonte de dados.
-5. **KPI “Média Geral por Ano”:** o layout associa `ChegadasTuristas` como indicador e `Média por Ano` como meta, com `ano` como tendência. É necessário conferir as fórmulas e a comparabilidade entre indicador e meta antes de manter essa configuração.
-6. **Cartão de total:** o título “Total Turistas no Périodo” contém erro de acentuação/grafia e deveria usar o conceito de chegadas, não sugerir necessariamente pessoas únicas. Sugestão: “Total de chegadas no período”.
-7. **Gráfico mensal:** título atual “Distribuição Mensal Chegadas Turistas por ano” pode ser aprimorado para “Chegadas mensais de turistas internacionais, por ano”.
+A auditoria encontrou e corrigiu um problema real na tabela auxiliar de países e identificou problemas de nomenclatura e adequação de alguns visuais. A estrutura do relatório e os campos consultados foram inspecionados.
 
-### Página Via de Chegada
+**O projeto ainda não pode ser declarado tecnicamente validado.** Permanecem pendentes a inspeção da base principal, expressões M e DAX, relacionamentos, reconciliação de totais e teste de atualização. Não foram publicados insights quantitativos porque os valores do modelo não puderam ser extraídos com segurança.
 
-1. O mapa utiliza `País` e `Continente`, com filtro fixo para `América do Sul`, mas não referencia a medida `ChegadasTuristas`. Portanto, o mapa não está configurado como representação quantitativa do volume de chegadas.
-2. A árvore de decomposição analisa `ChegadasTuristas` por `UF` e `País`. O uso de `UF` precisa ser validado, pois a descrição oficial consultada não lista UF como dimensão do conjunto.
-3. O treemap por `Continente` e `ChegadasTuristas` repete parte da análise já apresentada no gráfico de rosca da primeira página. É necessário justificar a redundância ou substituir o visual por uma análise complementar.
-4. Os títulos dos visuais desta página não estão configurados de forma clara no layout inspecionado.
+## 9. Próximos insumos
 
-### Layout geral
+O ZIP de dados citado no repositório original não foi anexado nesta etapa. É necessário anexar `Dados_Projetos-main.zip` para perfilar os dados e conferir resultados.
 
-As duas páginas estão configuradas em 1800 × 1800, proporção quadrada. O relatório é muito alto e tende a exigir rolagem. Para um portfólio, recomendo redesenhar em formato 16:9 ou dividir o conteúdo em páginas com foco analítico bem definido, evitando tabelas e mapas excessivamente grandes.
-
-## 4. Fonte oficial e coerência dimensional
-
-A documentação entregue descreve o conjunto como estimativas de chegadas de turistas internacionais, incluindo estrangeiros e brasileiros residentes no exterior, desagregadas por:
-
-- país de residência permanente;
-- mês;
-- via de acesso.
-
-A documentação explica que os registros administrativos de migração são tratados estatisticamente e que nacionalidade é convertida em país de residência permanente. Portanto, o projeto deve usar “país de residência” e “chegadas”, evitando tratar os dados como contagem de pessoas únicas ou como nacionalidade.
-
-**Ponto de validação:** a presença de `UF` nos visuais do PBIX não é explicada pela descrição da fonte fornecida. Pode existir outra fonte ou transformação, mas isso ainda não foi demonstrado. Não se deve publicar conclusões estaduais antes de identificar a origem, a definição e a granularidade dessa coluna.
-
-## 5. Auditoria da referência de países e códigos ISO
-
-### Planilha original
-
-A aba `Paises` contém 237 linhas, mas apenas 204 códigos ISO Alpha-2 distintos. Os códigos repetidos aparecem associados a nomes em português e inglês; isso pode ser uma tabela de aliases, mas não deve ser usada diretamente como dimensão com uma linha por país.
-
-Foi identificada uma linha de **Namíbia sem código**, embora o script Python fornecido contenha o código `NA`.
-
-A aba `EstadosBrasileiros` contém 27 UFs distintas e sem duplicidade. A distribuição por região é: Norte 7, Nordeste 9, Centro-Oeste 4, Sudeste 4 e Sul 3.
-
-### Script Python
-
-O script entregue contém 193 pares país/código, sem nomes ou códigos duplicados. A lista inclui `NA` para Namíbia. A planilha original contém ainda 12 códigos adicionais válidos, associados a territórios/áreas que não aparecem no script.
-
-### Correção entregue
-
-Foi criado o arquivo `referencia_geografica_revisada.xlsx`, com quatro abas:
-
-- `DimPais`: 205 códigos distintos, uma linha por código;
-- `AliasPais`: os 237 nomes originais associados ao país canônico e ao código;
-- `EstadosBrasileiros`: as 27 UFs;
-- `Controle`: contagens e orientação de uso.
-
-A linha de Namíbia foi corrigida para `NA`. A dimensão de países não tem códigos duplicados ou vazios. Todos os 205 códigos presentes foram verificados como códigos ISO Alpha-2 válidos; a lista não pretende representar necessariamente todos os códigos territoriais existentes no padrão ISO.
-
-Também foi publicada a versão CSV da dimensão em `docs/DimPais_ISO_Alpha2.csv`.
-
-**Regra de modelagem:** usar `DimPais` como dimensão com chave única. `AliasPais` é uma tabela auxiliar de correspondência de nomes; não deve ser ligada à fato como se também tivesse uma linha única por código.
-
-## 6. Recursos visuais e direitos de uso
-
-O arquivo `Figuras.txt` contém somente uma URL de pesquisa do Flaticon para “aereo”. Não identifica os ícones efetivamente usados, os arquivos baixados, os autores ou a licença/atribuição aplicável. Antes de publicar o PBIX e imagens do relatório, registrar a página de cada recurso e cumprir as condições de uso do respectivo ativo.
-
-## 7. Limitações da auditoria atual
-
-O pacote `Dados_Projetos-main.zip` do repositório ainda não foi disponibilizado como arquivo anexado nesta auditoria. O conector GitHub usado nesta etapa permite consultar arquivos de texto, mas não inspecionar o ZIP binário.
-
-O conteúdo `DataModel` do PBIX está comprimido em XPress9. Foi possível inspecionar a estrutura do relatório e as referências de campos nos visuais, mas não decodificar o modelo tabular com as ferramentas disponíveis nesta sessão.
-
-Por isso, permanecem **não auditados**:
-
-- dados originais e sua granularidade;
-- etapas e fórmulas do Power Query;
-- relações, cardinalidades e direção de filtro;
-- fórmulas DAX e medidas auxiliares;
-- resultados numéricos exibidos nos visuais;
-- reconciliação com a fonte oficial;
-- atualização do PBIX em ambiente independente.
-
-## 8. Próximas correções recomendadas no Power BI Desktop
-
-1. Confirmar se `UF` pertence a uma fonte adicional e documentar sua origem; se não pertencer, remover os visuais estaduais.
-2. Substituir o funil por barras/colunas para comparar vias de acesso.
-3. Corrigir títulos e textos listados nesta auditoria.
-4. Configurar mapas com uma medida quantitativa apropriada, caso a granularidade geográfica seja válida.
-5. Revisar a semântica do KPI e a relação entre indicador, meta e tendência.
-6. Reduzir redundância entre rosca e treemap.
-7. Redesenhar as páginas para leitura em 16:9.
-8. Validar relacionamentos e medidas com o conjunto de dados real.
-9. Testar atualização do relatório em outro computador e documentar as fontes.
-
-## 9. Critério para encerrar a auditoria
-
-A auditoria só poderá ser considerada concluída depois que os dados-fonte forem inspecionados, o modelo tabular e as medidas forem validados, os visuais forem corrigidos e os resultados forem reconciliados com a fonte oficial. Esta documentação registra achados confirmados e separa explicitamente as pendências que ainda dependem do arquivo de dados e do Power BI Desktop.
+Para concluir a auditoria do modelo, abrir o PBIX no Power BI Desktop e exportar as consultas M, medidas DAX e relações, ou fornecer capturas legíveis dessas telas.
